@@ -1,6 +1,12 @@
+import logging
+
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
+
+
+logger = logging.getLogger(__name__)
 
 
 def error_response(status_code: int, code: str, message: str, details=None):
@@ -20,8 +26,11 @@ def error_response(status_code: int, code: str, message: str, details=None):
 
 async def validation_exception_handler(
     request: Request,
-    exc: RequestValidationError,
+    exc: Exception,
 ) -> JSONResponse:
+    if not isinstance(exc, RequestValidationError):
+        raise exc
+
     details = [
         {
             "field": ".".join(str(part) for part in error["loc"][1:]),
@@ -53,3 +62,30 @@ async def http_exception_handler(request: Request, exc):
             }
         }
     return JSONResponse(status_code=exc.status_code, content=content)
+
+
+async def database_operational_error_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    if not isinstance(exc, OperationalError):
+        raise exc
+
+    original_error = exc.orig
+    logger.error(
+        "Database operational error for %s %s (driver_error=%s, sqlstate=%s)",
+        request.method,
+        request.url.path,
+        type(original_error).__name__,
+        getattr(original_error, "sqlstate", None),
+    )
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": {
+                "code": "DATABASE_UNAVAILABLE",
+                "message": "The database is temporarily unavailable.",
+                "details": None,
+            }
+        },
+    )

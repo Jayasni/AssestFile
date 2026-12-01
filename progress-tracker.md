@@ -670,6 +670,29 @@ Remaining Phase 10 limitations:
 - Live Neon/deployment configuration remains pending external credentials.
 - Full production deployment and uptime verification were not performed.
 
+25. PostgreSQL Configuration and Authentication Diagnosis
+Date: 2026-12-01
+Status: Code changes verified; development database credential mismatch remains unresolved
+
+Findings:
+- FastAPI and Alembic both load `Settings` from the absolute `backend/.env` path; no separate URL loader was found.
+- The configured URL uses PostgreSQL with psycopg. A TCP query and `alembic current` both reproduced PostgreSQL password authentication failure.
+- The root Compose password and backend URL password match, while the running container environment differs. PostgreSQL logs report that the existing data directory skipped initialization; changing Compose environment values does not rotate a role password in an existing volume.
+- The login route's database `OperationalError` had no handler, explaining its generic HTTP 500 while `/health` continued to respond.
+
+Changes and verification:
+- Added PostgreSQL/psycopg URL validation and URL-encoded password parsing; Alembic now constructs its engine directly from the shared settings URL.
+- Added a sanitized HTTP 503 handler for database operational failures and a regression test that verifies credentials/details are not returned or logged.
+- Pytest now generates an ephemeral JWT secret and rejects a missing, non-PostgreSQL, or development-database `TEST_DATABASE_URL` before cleanup can run.
+- Corrected Attachment model metadata to match the initial migration's PostgreSQL `ON DELETE SET NULL (message_id)` behavior.
+- Updated README and E2E setup notes with the password/volume caveat, shared migration URL behavior, isolated test commands, connectivity checks, and role login checks.
+- Against a disposable PostgreSQL 16 container without a persistent volume: initial migration passed; `alembic check` reported no new upgrade operations; backend pytest passed (49 passed, one existing Starlette TestClient deprecation warning); the test-database guard rejected the development target before test collection.
+- `python -m compileall -q app alembic tests`, backend imports from repository root, and `git diff --check` passed.
+- No development data, database credentials, Docker volumes, or migrations were altered.
+
+Remaining issue:
+- Development API and Alembic connections remain blocked until the live PostgreSQL role password and the configured environment values are aligned by an authorized database administrator. No credential rotation or volume reset was performed.
+
 11. Update Rules
 When updating this file:
 Record only work that was actually completed.

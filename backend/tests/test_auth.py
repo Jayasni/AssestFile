@@ -1,6 +1,7 @@
 import jwt
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
+from sqlalchemy.exc import OperationalError
 
 from app.core.dependencies import require_roles
 from app.core.rate_limiter import login_rate_limiter
@@ -10,6 +11,8 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
+from app.database import get_db
+from app.main import app
 from app.models import User
 
 
@@ -155,6 +158,35 @@ def test_login_me_and_invalid_credentials(auth_client):
     )
     assert me.status_code == 200
     assert me.json()["email"] == "login@example.com"
+
+
+def test_login_database_outage_returns_safe_service_unavailable(auth_client, caplog):
+    client, _ = auth_client
+    existing_override = app.dependency_overrides[get_db]
+
+    def unavailable_db():
+        raise OperationalError(
+            "SELECT ...",
+            {},
+            RuntimeError("private database diagnostic"),
+        )
+
+    app.dependency_overrides[get_db] = unavailable_db
+    try:
+        response = client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "outage@example.com",
+                "password": "not-a-real-password",
+            },
+        )
+    finally:
+        app.dependency_overrides[get_db] = existing_override
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
+    assert "private database diagnostic" not in response.text
+    assert "private database diagnostic" not in caplog.text
 
 
 def test_login_is_rate_limited_after_five_failures(auth_client):

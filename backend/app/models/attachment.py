@@ -26,7 +26,7 @@ class Attachment(Base):
         ForeignKeyConstraint(
             ["message_id", "ticket_id"],
             ["ticket_messages.id", "ticket_messages.ticket_id"],
-            ondelete="SET NULL",
+            ondelete="SET NULL (message_id)",
             name="fk_attachments_message_ticket",
         ),
         Index("idx_attachments_ticket_id", "ticket_id"),

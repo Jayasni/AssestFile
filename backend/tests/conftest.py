@@ -1,16 +1,66 @@
 import os
+import secrets
+from pathlib import Path
 
 import pytest
+from dotenv import dotenv_values
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import sessionmaker
 
 
-os.environ.setdefault("JWT_SECRET", "test-only-secret")
-test_database_url = os.getenv("TEST_DATABASE_URL")
+os.environ["JWT_SECRET"] = secrets.token_urlsafe(32)
+test_database_url = os.getenv("TEST_DATABASE_URL", "").strip()
 if not test_database_url:
     raise RuntimeError(
         "TEST_DATABASE_URL is required. Run tests against an isolated PostgreSQL database."
     )
+
+try:
+    test_url = make_url(test_database_url)
+except (ArgumentError, TypeError):
+    raise RuntimeError(
+        "TEST_DATABASE_URL must be a valid PostgreSQL+psycopg URL."
+    ) from None
+
+if test_url.drivername != "postgresql+psycopg" or not test_url.database:
+    raise RuntimeError(
+        "TEST_DATABASE_URL must target a named PostgreSQL database using psycopg."
+    )
+
+
+def database_target(url: str) -> tuple[str, int, str]:
+    try:
+        parsed_url = make_url(url)
+    except (ArgumentError, TypeError):
+        raise RuntimeError(
+            "A configured database URL is invalid; refusing to run destructive tests."
+        ) from None
+
+    host = (parsed_url.host or "").lower()
+    if host in {"127.0.0.1", "::1"}:
+        host = "localhost"
+    return host, parsed_url.port or 5432, parsed_url.database or ""
+
+
+test_target = database_target(test_database_url)
+backend_env_path = Path(__file__).resolve().parents[1] / ".env"
+backend_env = dotenv_values(backend_env_path)
+development_urls = {
+    configured_url
+    for configured_url in (
+        os.environ.get("DATABASE_URL"),
+        backend_env.get("DATABASE_URL"),
+    )
+    if configured_url
+}
+if any(database_target(url) == test_target for url in development_urls):
+    raise RuntimeError(
+        "TEST_DATABASE_URL points to the configured development database. "
+        "Use a separate PostgreSQL test database."
+    )
+
 os.environ["DATABASE_URL"] = test_database_url
 
 

@@ -2,9 +2,11 @@ from fastapi import FastAPI
 from fastapi.exceptions import HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import OperationalError
 
 from app.config import settings
 from app.core.exceptions import (
+    database_operational_error_handler,
     http_exception_handler,
     validation_exception_handler,
 )
@@ -35,6 +37,7 @@ app.add_middleware(
 
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(OperationalError, database_operational_error_handler)
 app.include_router(auth_router)
 app.include_router(tickets_router)
 app.include_router(categories_router)

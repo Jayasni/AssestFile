@@ -8,6 +8,7 @@ Test isolation requirement: Run automated tests against a dedicated test Postgre
 2. Test Environment & Execution Commands
 2.1 Backend Test Suite (`pytest`)
 Configure the test environment to use a dedicated test database and an isolated temporary `UPLOAD_DIR`. Tests should create their own predictable records using fixtures and clean up test data/files after execution.
+`TEST_DATABASE_URL` is mandatory and must identify a PostgreSQL database different from the configured backend development database. The test fixture checks this before running cleanup. Alembic reads `DATABASE_URL`, so temporarily set `DATABASE_URL` to the isolated test URL when applying migrations; never run destructive migration commands against the development database. Changing Compose's `POSTGRES_PASSWORD` does not rotate the role password in an already initialized PostgreSQL volume.
 Run:
 ```bash
 cd backend
