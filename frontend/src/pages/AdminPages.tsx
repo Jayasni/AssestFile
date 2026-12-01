@@ -113,7 +113,7 @@ export function AdminCategoriesPage() {
   return (
     <div><div className="page-header"><div><p className="eyebrow">Administration</p><h1>Ticket categories</h1><p>Organize incoming support requests.</p></div></div>
       <ErrorBanner message={error}/><SuccessToast message={success}/>
-      <form className="form-panel compact-form" onSubmit={create}><label>Category name<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>Description<input value={description} onChange={(event) => setDescription(event.target.value)} /></label><button className="button-primary">Add category</button></form>
+      <form className="form-panel compact-form" onSubmit={create}><label htmlFor="category-name">Category name</label><input id="category-name" value={name} onChange={(event) => setName(event.target.value)} required /><label htmlFor="category-description">Description</label><input id="category-description" value={description} onChange={(event) => setDescription(event.target.value)} /><button className="button-primary">Add category</button></form>
       <section className="panel"><div className="ticket-table"><div className="ticket-table-head"><span>Category</span><span>Description</span><span>Status</span></div>{categories.map((category) => <div className="ticket-table-row" key={category.id}>
         {editing?.id === category.id ? (
           <>
@@ -179,7 +179,7 @@ export function AdminCmsPage() {
   return (
     <div><div className="page-header"><div><p className="eyebrow">Content management</p><h1>Knowledge Base articles</h1></div></div>
       <ErrorBanner message={error}/><SuccessToast message={success}/>
-      <form className="form-panel compact-form" onSubmit={create}><div className="form-grid"><label>Title<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label><label>Slug<input value={slug} onChange={(event) => setSlug(event.target.value)} required /></label></div><label>Category<input value={category} onChange={(event) => setCategory(event.target.value)} required /></label><label>Article content<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} required /></label><button className="button-primary">Save draft</button></form>
+      <form className="form-panel compact-form" onSubmit={create}><div className="form-grid"><div><label htmlFor="cms-title">Title</label><input id="cms-title" value={title} onChange={(event) => setTitle(event.target.value)} required /></div><div><label htmlFor="cms-slug">Slug</label><input id="cms-slug" value={slug} onChange={(event) => setSlug(event.target.value)} required /></div></div><label htmlFor="cms-category">Category</label><input id="cms-category" value={category} onChange={(event) => setCategory(event.target.value)} required /><label htmlFor="cms-body">Article content</label><textarea id="cms-body" rows={5} value={body} onChange={(event) => setBody(event.target.value)} required /><button className="button-primary">Save draft</button></form>
       {editing && (
         <form className="form-panel compact-form" onSubmit={(event) => { event.preventDefault(); void saveEdit(); }}>
           <h2>Edit article content</h2>

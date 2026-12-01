@@ -83,3 +83,23 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -v
 docker stop assistflow-test-postgres
 ```
+
+## Phase 10 verification
+
+With a dedicated PostgreSQL test database and the backend running against it:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m pytest -v
+
+cd ..\frontend
+npm test
+npm run build
+npm audit
+npx playwright install chromium
+npm run test:e2e
+git diff --check
+```
+
+Playwright uses `frontend/playwright.config.ts`. Mutation workflows run once on desktop, while public/RBAC and overflow checks run across desktop, mobile, tablet, and laptop/wide-desktop projects.

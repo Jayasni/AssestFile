@@ -17,9 +17,21 @@ os.environ["DATABASE_URL"] = test_database_url
 @pytest.fixture
 def db_session():
     engine = create_engine(test_database_url, pool_pre_ping=True)
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "TRUNCATE TABLE users, ticket_categories, tickets, ticket_messages, "
+            "attachments, ticket_status_history, notifications, cms_articles, "
+            "audit_logs RESTART IDENTITY CASCADE"
+        )
     Session = sessionmaker(bind=engine, expire_on_commit=False)
     with Session() as session:
         yield session
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "TRUNCATE TABLE users, ticket_categories, tickets, ticket_messages, "
+            "attachments, ticket_status_history, notifications, cms_articles, "
+            "audit_logs RESTART IDENTITY CASCADE"
+        )
     engine.dispose()
 
 

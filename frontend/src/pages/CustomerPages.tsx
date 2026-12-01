@@ -99,12 +99,14 @@ export function CreateTicketPage() {
       <div className="page-header"><div><p className="eyebrow">Support request</p><h1>Create a ticket</h1><p>Tell us what happened.</p></div></div>
       <form className="form-panel" onSubmit={submit}>
         {error && <div className="error-banner">{error}</div>}
-        <label>Subject<input value={subject} onChange={(event) => setSubject(event.target.value)} required /></label>
+        <label htmlFor="ticket-subject">Subject</label>
+        <input id="ticket-subject" value={subject} onChange={(event) => setSubject(event.target.value)} required />
         <div className="form-grid">
-          <label>Category<select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required><option value="">Select category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-          <label>Priority<select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+          <div><label htmlFor="ticket-category">Category</label><select id="ticket-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required><option value="">Select category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
+          <div><label htmlFor="ticket-priority">Priority</label><select id="ticket-priority" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select></div>
         </div>
-        <label>Description<textarea rows={7} value={description} onChange={(event) => setDescription(event.target.value)} required /></label>
+        <label htmlFor="ticket-description">Description</label>
+        <textarea id="ticket-description" rows={7} value={description} onChange={(event) => setDescription(event.target.value)} required />
         <div className="form-actions"><Link className="button-secondary" to="/tickets">Cancel</Link><button className="button-primary" disabled={submitting}>{submitting ? "Submitting..." : "Submit ticket"}</button></div>
       </form>
     </div>

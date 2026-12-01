@@ -49,7 +49,14 @@ export function LoginPage() {
         <label>Email address<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
         <label>Password
           <div className="password-field">
-            <input type={show ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <input
+              id="login-password"
+              aria-label="Password"
+              type={show ? "text" : "password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
             <button type="button" onClick={() => setShow((value) => !value)} aria-label={show ? "Hide password" : "Show password"}>
               {show ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>

@@ -33,6 +33,13 @@ For debugging or visual inspection:
 npx playwright test --headed
 npx playwright show-report
 ```
+
+Current Phase 10 configuration:
+- `frontend/playwright.config.ts`
+- `frontend/e2e/role-flows.spec.ts`
+- Projects: desktop, mobile, tablet, laptop, and wide-desktop
+- Mutation workflows are intentionally executed once on desktop
+- Public/RBAC and responsive overflow workflows execute across viewport projects
 3. End-to-End Playwright Test Scenarios (`frontend/e2e/`)
 3.1 `auth-rbac.spec.js` — Authentication, Registration & Role Guards
 Public KB Access: Unauthenticated visitors can open `/kb`, search articles, and view published article details (`/kb/:slug`), while draft articles are not visible.
