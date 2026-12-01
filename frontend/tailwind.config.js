@@ -4,13 +4,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        slate: {
-          950: "#0f172a",
-        },
-        indigo: {
-          600: "#4f46e5",
-          700: "#4338ca",
-        },
+        navy: "#102A43",
+        teal: "#0F8B8D",
       },
     },
   },

@@ -15,6 +15,10 @@ erDiagram
     users ||--o{ notifications : "receives"
     tickets ||--o{ notifications : "references (ticket_id, nullable)"
     users ||--o{ cms_articles : "publishes (author_id, nullable)"
+    users ||--o{ audit_logs : "performs"
+    users ||--o{ audit_logs : "previously_assigned"
+    users ||--o{ audit_logs : "newly_assigned"
+    tickets ||--o{ audit_logs : "has_assignment_audit"
 
     users {
         int id PK
@@ -108,6 +112,16 @@ erDiagram
         int author_id FK "nullable"
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    audit_logs {
+        int id PK
+        int ticket_id FK
+        int performed_by_id FK
+        int old_assigned_agent_id FK "nullable"
+        int new_assigned_agent_id FK "nullable"
+        varchar action_type
+        timestamptz created_at
     }
 ```
 Nullable Columns Summary
@@ -272,6 +286,20 @@ Editing an already-published article updates `updated_at` while preserving its `
 When an article is unpublished (`is_published` transitions from `TRUE` back to `FALSE`), `published_at` is reset to `NULL` (and set to `NOW()` again if republished later).
 Every article maintains a unique `slug`.
 ---
+3.9 `audit_logs`
+Immutable assignment audit trail recording ticket assignment and reassignment events.
+Column	PostgreSQL Type	Nullable	Constraints & Default	Description
+`id`	`SERIAL`	No	`PRIMARY KEY`	Unique audit record ID
+`ticket_id`	`INTEGER`	No	`NOT NULL REFERENCES tickets(id) ON DELETE CASCADE`	Ticket whose assignment changed
+`performed_by_id`	`INTEGER`	No	`NOT NULL REFERENCES users(id) ON DELETE RESTRICT`	User who performed the assignment
+`old_assigned_agent_id`	`INTEGER`	Yes	`NULL REFERENCES users(id) ON DELETE SET NULL`	Previous assigned agent
+`new_assigned_agent_id`	`INTEGER`	Yes	`NULL REFERENCES users(id) ON DELETE SET NULL`	Replacement assigned agent
+`action_type`	`VARCHAR(80)`	No	`NOT NULL`, `CHECK (LENGTH(BTRIM(action_type)) > 0)`	Assignment audit action identifier
+`created_at`	`TIMESTAMPTZ`	No	`NOT NULL DEFAULT NOW()`	Audit event timestamp
+Audit Rules:
+Assignment and reassignment changes must insert one audit row in the same transaction as the ticket update and notification.
+Audit records are append-only and must not expose internal audit details to customer-facing APIs.
+---
 4. Database Integrity & Business Rules
 4.1 Referential Integrity
 Users (`users`): Referenced by `tickets.customer_id`, `tickets.assigned_agent_id`, `ticket_messages.author_id`, `attachments.uploaded_by`, `ticket_status_history.changed_by_id`, `notifications.user_id`, and `cms_articles.author_id`.
@@ -310,7 +338,7 @@ Public self-registration always creates `role = 'customer'` and `is_active = TRU
 Inactive accounts (`is_active = FALSE`) are blocked at login and on every authenticated JWT request (`403 Forbidden`).
 Admin endpoints enforce guardrails preventing an admin from deactivating their own account or demoting the last active admin.
 4.5 Audit Logging & Timestamp Management
-All 8 tables maintain `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
+All nine tables maintain `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
 Mutable tables (`users`, `ticket_categories`, `tickets`, `ticket_messages`, `cms_articles`) maintain `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
 SQLAlchemy `onupdate` vs. PostgreSQL Triggers: SQLAlchemy `onupdate=func.now()` automatically refreshes `updated_at` for all updates executed through the SQLAlchemy ORM, whereas PostgreSQL `BEFORE UPDATE` triggers are only required if updates are performed directly via external SQL clients outside the application. For this project, SQLAlchemy `onupdate=func.now()` is sufficient because all application data mutations execute through SQLAlchemy.
 `ticket_status_history` preserves an immutable append-only transition trail.
@@ -331,6 +359,8 @@ Table	Index Name	Column(s) / Expression	Purpose
 `ticket_status_history`	`idx_status_history_ticket_created`	`(ticket_id, created_at ASC)`	Renders chronological audit timelines on ticket detail pages
 `notifications`	`idx_notifications_user_unread_created`	`(user_id, is_read, created_at DESC)`	Powers unread badge counts and sorted dropdown feeds
 `cms_articles`	`idx_cms_articles_published_category`	`(is_published, category, updated_at DESC)`	Accelerates public Knowledge Base listing and category filtering
+`audit_logs`	`idx_audit_logs_ticket_created`	`(ticket_id, created_at DESC)`	Loads assignment history for a ticket
+`audit_logs`	`idx_audit_logs_performed_by`	`(performed_by_id, created_at DESC)`	Speeds audit filtering by the acting user
 ---
 6. Deletion Policies
 Parent -> Child Relationship	Foreign Key Column	`ON DELETE` Policy	Rationale
@@ -345,9 +375,15 @@ Parent -> Child Relationship	Foreign Key Column	`ON DELETE` Policy	Rationale
 `users` (Recipient) -> `notifications`	`notifications.user_id`	`CASCADE`	User-specific notification inbox rows belong solely to that recipient
 `ticket_categories` -> `tickets`	`tickets.category_id`	`RESTRICT`	Blocks deleting categories referenced by existing tickets; deactivate via `is_active = FALSE`
 `users` (CMS Author) -> `cms_articles`	`cms_articles.author_id`	`SET NULL`	Published Knowledge Base articles remain available even if the authoring admin account is removed
+`tickets` -> `audit_logs`	`audit_logs.ticket_id`	`CASCADE`	Assignment audit rows belong to their ticket lifecycle
+`users` (Actor) -> `audit_logs`	`audit_logs.performed_by_id`	`RESTRICT`	Preserves audit attribution; deactivate users instead
+`users` (Assigned Agent) -> `audit_logs`	`audit_logs.old_assigned_agent_id`, `audit_logs.new_assigned_agent_id`	`SET NULL`	Preserves audit rows when an assigned user account is removed
+
+No additional database migration is required for the Phase 9 closure endpoints.
+They use the existing `attachments`, `users`, `tickets`, `ticket_categories`, and `cms_articles` tables.
 ---
 7. Database Migration Strategy (Alembic + SQLAlchemy)
-Declarative Models (`backend/app/models/`): Define all 8 tables using SQLAlchemy 2.0 `DeclarativeBase` with explicit `CheckConstraint`, `ForeignKey(..., ondelete=...)`, `UniqueConstraint`, `Index`, `server_default=func.now()`, and `onupdate=func.now()`.
+Declarative Models (`backend/app/models/`): Define all nine tables using SQLAlchemy 2.0 `DeclarativeBase` with explicit `CheckConstraint`, `ForeignKey(..., ondelete=...)`, `UniqueConstraint`, `Index`, `server_default=func.now()`, and `onupdate=func.now()`.
 Alembic Configuration (`backend/alembic/env.py`): Import all model modules into `app.models.__init__` so `target_metadata = Base.metadata` captures every table, index, and constraint during `alembic revision --autogenerate`.
 Migration Hygiene:
 Always inspect autogenerated migrations in `backend/alembic/versions/` to verify functional indexes (`uq_users_email_lower`), composite foreign keys (`fk_attachments_message_ticket` with `ON DELETE SET NULL (message_id)`), and `CHECK` constraints are explicitly included in `upgrade()` and `downgrade()`.

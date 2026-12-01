@@ -251,6 +251,11 @@ Method	Endpoint	Access	Request / Query	Response
 `GET`	`/api/v1/notifications`	Authenticated (`is_active=True`)	`?unread_only=false&page=&limit=`	`200 OK` (`{unread_count, items, pagination}`)
 `PATCH`	`/api/v1/notifications/{id}/read`	Notification recipient	Path `id`	`200 OK` (updated notification)
 `POST`	`/api/v1/notifications/read-all`	Authenticated (`is_active=True`)	None	`200 OK` (updated count)
+`GET`	`/api/v1/tickets/{ticket_id}/attachments`	Owner, `agent`, `admin`	Path `ticket_id`	`200 OK` (attachment metadata list)
+`GET`	`/api/v1/dashboard/customer`	`customer`	None	`200 OK` (`total_tickets`, `open`, `in_progress`, `resolved`)
+`GET`	`/api/v1/dashboard/agent`	`agent`, `admin`	None	`200 OK` (`total_tickets`, `assigned`, `open`, `resolved`)
+`GET`	`/api/v1/admin/dashboard`	`admin`	None	`200 OK` (`users`, `agents`, `tickets`, `categories`, `articles`, `published_articles`)
+`GET`	`/api/v1/agent/agents/active`	`agent`, `admin`	None	`200 OK` (active agent/admin staff metadata)
 4.7 Knowledge Base API (`/api/v1/kb`)
 Method	Endpoint	Access	Request / Query	Response
 `GET`	`/api/v1/kb/articles`	Public	`?q=&category=&page=&limit=`	`200 OK` (published articles only)

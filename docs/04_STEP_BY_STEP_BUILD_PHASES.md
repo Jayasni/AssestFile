@@ -247,9 +247,8 @@ Phase 0 does not satisfy the PostgreSQL-backed health check, FastAPI backend ske
 
 ## 13. Known Documentation Conflicts and Decisions Requiring Approval
 
-- The architecture overview describes the database as containing 8 normalized tables, while the database and API specifications require 9 tables because `audit_logs` is included. Phase 2 must implement the 9-table set required by `02_DATABASE_SCHEMA.md`, `03_API_AND_SECURITY_SPEC.md`, and this phase plan unless the architecture document is corrected separately.
-- Pagination is described inconsistently: `01_SYSTEM_ARCHITECTURE.md` uses `page_size` and `items/total/page/page_size/total_pages`, while `03_API_AND_SECURITY_SPEC.md` uses `limit` and an envelope containing `pagination.page`, `pagination.limit`, `pagination.total`, and `pagination.total_pages`. The detailed API contract should be confirmed before later endpoint implementation.
-- The current repository contains documentation only; no application code, dependency manifests, Docker Compose file, or test configuration exists yet.
+- Resolved: the architecture overview now defines the approved 9-table database including `audit_logs`.
+- Resolved: pagination now uses `page` and `limit` with an `items` list and nested `pagination` metadata containing `page`, `limit`, `total`, and `total_pages`.
 
 Phase 0 must report these conflicts. It must not silently change requirements in code or other documents.
 

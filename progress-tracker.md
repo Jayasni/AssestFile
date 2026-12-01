@@ -45,7 +45,7 @@ Admin dashboard analytics	Implemented in MVP	Verify counts against database reco
 Backend starter tests	Partially covered	Run pytest; expand workflow and permission coverage
 Frontend starter tests	Partially covered	Run Vitest and review component coverage
 Playwright smoke tests	Included; execution pending	Install Chromium and run E2E suite
-Docker Compose startup	Verification pending	Run `docker compose up --build`
+Docker Compose PostgreSQL startup	Implemented and verified	Run `docker compose up -d postgres`; PostgreSQL 16 reached healthy and accepted SQL
 Fresh database migration + seed	Verification pending	Run documented migration/seed commands
 Production deployment	Not confirmed	Deployment target and production configuration remain to be completed
 4. Verification Checklist
@@ -53,16 +53,16 @@ Local environment
 [ ] Extract the delivered project ZIP.
 [ ] Create `backend/.env` from `backend/.env.example`.
 [ ] Configure a strong development JWT secret and bootstrap admin password.
-[ ] Confirm Docker Desktop is running.
-[ ] Start services using `docker compose up --build`.
-[ ] Confirm backend health endpoint responds.
-[ ] Confirm API documentation loads at `/docs`.
+[x] Confirm Docker Desktop is running.
+[x] Start PostgreSQL using `docker compose up -d postgres`.
+[x] Confirm backend health endpoint responds.
+[x] Confirm API documentation loads at `/docs`.
 [ ] Run the documented seed command.
-[ ] Open the frontend at `http://localhost:5173`.
+[x] Open the frontend at `http://localhost:5173`.
 Backend
-[ ] Install backend dependencies in a virtual environment.
+[x] Install backend dependencies in a virtual environment.
 [ ] Apply Alembic migrations to a fresh PostgreSQL database.
-[ ] Run backend tests.
+[x] Run backend health test.
 [ ] Verify customer registration and login.
 [ ] Verify agent and admin authentication.
 [ ] Verify ticket create/list/detail flows.
@@ -71,9 +71,9 @@ Backend
 [ ] Verify attachment validation and authorization.
 [ ] Verify notification ownership and dashboard counts.
 Frontend and end-to-end
-[ ] Install frontend dependencies.
-[ ] Run the frontend development server.
-[ ] Run the production build.
+[x] Install frontend dependencies.
+[x] Run the frontend development server.
+[x] Run the production build.
 [ ] Run Vitest.
 [ ] Install Playwright Chromium if needed.
 [ ] Run Playwright smoke tests.
@@ -95,9 +95,9 @@ Privacy and authorization review: focus on ticket ownership, internal notes, att
 Test expansion: add backend and frontend tests for the complete ticket lifecycle and knowledge-base workflows.
 Release preparation: document deployment configuration, production secrets, storage strategy, and operational checks only after the target environment is selected.
 6. Known Verification Gaps
-Full Docker Compose runtime startup has not been confirmed.
-Live PostgreSQL integration has not been confirmed.
-Frontend production build has not been confirmed.
+Full-stack Docker Compose runtime startup has not been confirmed; PostgreSQL-only Compose startup is verified.
+Live PostgreSQL TCP and SQL query connectivity are confirmed. Schema migration and application integration remain unimplemented.
+Frontend production build is confirmed.
 Full pytest, Vitest, and Playwright runs have not been confirmed.
 Production deployment has not been performed or verified.
 Production cloud attachment storage is not part of the confirmed MVP.
@@ -273,6 +273,338 @@ Pending tasks for Phase 2:
 - Initialize Alembic and create the initial migration.
 - Implement deterministic, idempotent seed data without hardcoded default passwords.
 - Add migration and database integration tests.
+
+12. Phase 0 and Phase 1 Review Update
+Date: 2026-11-28
+Status: Review completed
+
+Phase 0 review:
+- [x] Repository source boundaries and monorepo layout were confirmed.
+- [x] `.gitignore` protects Python environments, Node dependencies, build/test output, real environment files, private uploads, and local secrets.
+- [x] `backend/.env.example` is a redacted template and no real `.env` file is present.
+- [x] The toolchain is installed and available.
+- [x] A disposable PostgreSQL 16 connectivity check was completed.
+- [x] Existing work and Git history remain preserved.
+
+Phase 1 review:
+- [x] Docker Compose configuration validates.
+- [x] PostgreSQL 16 starts, becomes healthy, accepts TCP connections, and executes a SQL query.
+- [x] FastAPI starts successfully.
+- [x] `GET /health` returns HTTP 200 and `{"status":"ok"}`.
+- [x] `/docs` returns HTTP 200.
+- [x] React + TypeScript + Vite dependencies and Tailwind configuration are present.
+- [x] Vite development server returns HTTP 200.
+- [x] `npm run build` passes.
+- [x] Backend pytest health test passes.
+- [x] The working tree is clean.
+
+Review issues:
+- [ ] Replace the hardcoded development database password fallback and JWT placeholder conventions with explicit environment-required setup before authentication work.
+- [ ] Make Pydantic settings resolve `backend/.env` reliably regardless of whether FastAPI starts from the repository root or `backend/` directory.
+- [ ] Add backend and frontend setup/run instructions because the root `README.md` is currently empty.
+- [x] Reconcile `01_SYSTEM_ARCHITECTURE.md` 8-table wording with the approved 9-table model including `audit_logs`.
+- [x] Reconcile `01_SYSTEM_ARCHITECTURE.md` pagination with `page`, `limit`, `items`, and nested `pagination`.
+- [ ] Correct the "all 8 tables" wording in `02_DATABASE_SCHEMA.md`; the 9-table requirement remains the implementation target.
+- [ ] Consider a backend Dockerfile and Compose backend service before the full-stack Docker acceptance check in Phase 10.
+
+Tests executed during the review:
+- `docker compose config`: passed.
+- `docker compose up -d postgres`: passed.
+- PostgreSQL health and SQL query: passed.
+- `backend/.venv/Scripts/python.exe -m pytest -v`: 1 passed, 1 Starlette TestClient deprecation warning.
+- Live `GET /health`: HTTP 200.
+- Live `/docs`: HTTP 200.
+- `npm run build`: passed.
+- Live Vite root page: HTTP 200.
+- `git diff --check`: passed; working tree clean.
+
+Phase 2 readiness:
+- The Phase 0 foundation and Phase 1 runtime skeleton are sufficient to start Phase 2.
+- Phase 2 must implement all 9 tables including `audit_logs` and preserve the approved nested pagination contract for later API implementation.
+
+13. Phase 2 Database Foundation Update
+Date: 2026-12-01
+Status: Completed
+
+Phase 2 tasks completed:
+- [x] Removed hardcoded database and JWT fallbacks and made the backend environment file resolve from `backend/.env`.
+- [x] Removed Docker Compose database-password fallbacks and added required root Compose variables.
+- [x] Added root setup instructions and reconciled 9-table and nested pagination documentation.
+- [x] Implemented all nine SQLAlchemy 2.0 models, foreign keys, constraints, indexes, timestamps, relationships, and deletion policies.
+- [x] Configured Alembic and added `0001_initial_schema`.
+- [x] Added deterministic, idempotent seed data for bootstrap users, categories, and published articles.
+- [x] Added PostgreSQL integration tests for migration tables, unique constraints, deletion policies, audit cascade behavior, attachment message cleanup, and seed idempotency.
+
+Verification commands and results:
+- `docker compose config` with disposable Compose variables: passed.
+- FastAPI health test: 1 passed.
+- Disposable PostgreSQL migration:
+  - `alembic upgrade head`: passed.
+  - `alembic downgrade base`: passed.
+  - `alembic upgrade head`: passed after downgrade.
+- Seed verification: ran twice against disposable PostgreSQL; result was 3 users, 4 categories, and 4 published articles.
+- `pytest -v tests/test_health.py tests/test_phase2_database.py` against disposable PostgreSQL:
+  - 8 passed.
+  - 1 Starlette TestClient deprecation warning remains.
+
+Remaining work:
+- Authentication and RBAC begin in Phase 3 only after explicit approval.
+- Vitest, Playwright, frontend product pages, and full Docker application startup remain later-phase work.
+- Existing full-stack Docker Compose startup configuration remains incomplete because no backend/frontend services are implemented in Phase 2.
+
+14. Phase 3 Authentication and RBAC Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Phase 3 tasks completed:
+- [x] Implemented bcrypt cost-12 password hashing and HS256 JWT creation/validation with 60-minute expiry.
+- [x] Implemented active-account and authoritative-database-role JWT request enforcement.
+- [x] Implemented role guards for agent/admin authorization.
+- [x] Implemented Redis-backed sliding-window login rate limiting with an in-memory fallback.
+- [x] Implemented `/api/v1/auth/register`, `/api/v1/auth/login`, and `/api/v1/auth/me`.
+- [x] Implemented centralized standardized HTTP and Pydantic validation error responses.
+- [x] Added authentication unit/API tests for registration, login, JWT, account deactivation, RBAC, and rate limiting.
+
+Verification commands and results:
+- Alembic `upgrade head` against disposable PostgreSQL 16: passed.
+- `pytest -v tests/test_auth.py tests/test_phase2_database.py` against disposable PostgreSQL 16:
+  - 17 passed.
+  - 1 Starlette TestClient deprecation warning remains.
+- Docker Compose PostgreSQL and Redis containers reached healthy/running state before local credential mismatch review.
+- Disposable Phase 3 PostgreSQL and Redis test services were used for verification.
+
+Remaining work:
+- The existing local PostgreSQL development volume still has credentials that differ from `backend/.env`; do not reset it silently. Obtain matching credentials or update the environment through an explicit approved setup step.
+- The existing `backend/.env` currently points to local PostgreSQL, not Neon. Configure a Neon `DATABASE_URL` only for deployment/explicit environment setup.
+- Customer tickets, agent queues, uploads, CMS, notifications, admin management, and frontend workflows remain future phases.
+
+15. Phase 4 Customer Ticket Management Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Phase 4 tasks completed:
+- [x] Added active-category public listing.
+- [x] Added customer ticket creation with active category validation and server-generated `SUP-` ticket codes.
+- [x] Added initial `ticket_status_history` creation in the same transaction as ticket creation.
+- [x] Added customer-owned ticket pagination, filtering, and detail retrieval.
+- [x] Added customer, agent, and admin ticket detail/history access with strict customer ownership.
+- [x] Added customer-visible public replies and agent/admin internal-note support.
+- [x] Added customer internal-note redaction and customer rejection of internal-note creation.
+
+Verification commands and results:
+- Alembic `upgrade head` against disposable PostgreSQL 16: passed.
+- `pytest -v tests/test_auth.py tests/test_phase4_tickets.py` against disposable PostgreSQL 16:
+  - 15 passed.
+  - 1 Starlette TestClient deprecation warning remains.
+- Verified public active-category listing.
+- Verified ticket creation and initial status history.
+- Verified inactive-category rejection.
+- Verified customer ownership boundaries and cross-customer detail rejection.
+- Verified public replies and internal-note privacy.
+
+Remaining work:
+- Agent queue and ticket management remain Phase 5.
+- Notification triggers and ticket message notification rules remain later phases.
+- Ticket attachments remain Phase 6.
+
+16. Phase 5 Agent Queue and Ticket Management Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Phase 5 tasks completed:
+- [x] Added agent/admin queue listing with status, priority, category, assignment, keyword, page, and limit filters.
+- [x] Added agent/admin ticket detail retrieval.
+- [x] Added assignment and reassignment with `audit_logs` records.
+- [x] Added status and priority updates.
+- [x] Added documented five-state transition validation.
+- [x] Added `ticket_status_history` rows for valid status changes.
+- [x] Kept internal-note creation and visibility restricted to authorized staff through the existing ticket message route.
+
+Verification commands and results:
+- Alembic `upgrade head` against disposable PostgreSQL 16: passed.
+- `pytest -v tests/test_auth.py tests/test_phase4_tickets.py tests/test_phase5_agent.py` against disposable PostgreSQL 16:
+  - 20 passed.
+  - 1 Starlette TestClient deprecation warning remains.
+- Verified customer denial on the agent queue.
+- Verified queue search and priority filtering.
+- Verified assignment audit records and status history.
+- Verified invalid transition rejection.
+- Verified open, pending, resolved, closed, and reopening lifecycle behavior.
+
+Remaining work:
+- Assignment notification emission remains Phase 8.
+- Ticket attachments remain Phase 6.
+- Knowledge Base CMS remains later implementation work.
+- Notification read/unread APIs remain Phase 8.
+
+17. Phase 6 Secure Attachments Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Phase 6 tasks completed:
+- [x] Added `python-multipart` multipart upload support.
+- [x] Added extension, declared-MIME, size, empty-file, and binary magic/signature validation.
+- [x] Added filename sanitization and header-injection protection.
+- [x] Added UUID stored filenames under private ticket directories.
+- [x] Added attachment metadata persistence and ticket/message relationship validation.
+- [x] Added owner, agent, and admin protected attachment downloads.
+- [x] Added safe path resolution, attachment rollback cleanup, and download security headers.
+
+Verification commands and results:
+- Alembic `upgrade head` against disposable PostgreSQL 16: passed.
+- `pytest -v tests/test_auth.py tests/test_phase4_tickets.py tests/test_phase5_agent.py tests/test_phase6_attachments.py` against disposable PostgreSQL 16:
+  - 24 passed.
+  - 1 Starlette TestClient deprecation warning remains.
+- Verified valid PDF and sanitized filename behavior.
+- Verified empty, spoofed, and oversized file rejection.
+- Verified owner download, cross-customer denial, and `nosniff` download headers.
+
+Remaining work:
+- DOCX ZIP/XML and additional upload-format edge cases can receive more dedicated tests in final QA.
+- Knowledge Base/CMS remains Phase 7.
+- Notifications and admin management remain Phase 8.
+
+18. Phase 7 Knowledge Base and CMS Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Phase 7 tasks completed:
+- [x] Added public Knowledge Base article listing and search.
+- [x] Added public category filtering and published-only article detail lookup.
+- [x] Added admin-only CMS article listing.
+- [x] Added admin CMS create, update, publish, unpublish, and delete operations.
+- [x] Added `published_at` lifecycle behavior for draft/publish/unpublish transitions.
+- [x] Added slug format validation and duplicate-slug conflict handling.
+- [x] Added customer denial for CMS mutations.
+
+Verification commands and results:
+- Alembic `upgrade head` against disposable PostgreSQL 16: passed.
+- `pytest -v tests/test_auth.py tests/test_phase4_tickets.py tests/test_phase5_agent.py tests/test_phase6_attachments.py tests/test_phase7_cms.py` against disposable PostgreSQL 16:
+  - 29 passed.
+  - 1 Starlette TestClient deprecation warning remains.
+- Verified public draft invisibility and published-only detail lookup.
+- Verified public keyword/category search.
+- Verified CMS RBAC and publish lifecycle timestamps.
+- Verified duplicate slug and slug validation.
+
+Remaining work:
+- Notifications and admin management remain Phase 8.
+- Frontend integration remains Phase 9.
+- Full Docker startup and final E2E verification remain later work.
+
+19. Phase 8 Notifications and Admin Management Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Phase 8 tasks completed:
+- [x] Added notification listing, unread counts, mark-one-read, and mark-all-read APIs.
+- [x] Added assignment, status-change, and public-reply notification emission.
+- [x] Added internal-note notification suppression.
+- [x] Added notification ownership enforcement.
+- [x] Added admin category list/create/update operations.
+- [x] Added admin user list, role update, and active-status update operations.
+- [x] Added self-modification, last-admin, and active-assigned-ticket guardrails.
+
+Verification commands and results:
+- Alembic `upgrade head` against disposable PostgreSQL 16: passed.
+- `pytest -v tests/test_auth.py tests/test_phase4_tickets.py tests/test_phase5_agent.py tests/test_phase6_attachments.py tests/test_phase7_cms.py tests/test_phase8_admin_notifications.py` against disposable PostgreSQL 16:
+  - 34 passed.
+  - 1 Starlette TestClient deprecation warning remains.
+- Verified notification ownership/read behavior.
+- Verified assignment, status, and public-reply notifications.
+- Verified internal-note notification suppression.
+- Verified category management and public inactive-category filtering.
+- Verified self, last-admin, and active-assignment guardrails.
+
+Remaining work:
+- Frontend integration remains Phase 9.
+
+20. Phase 9 Frontend Integration Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Phase 9 tasks completed:
+- [x] Added Axios API client and JWT token interceptor.
+- [x] Added authentication context for login, registration, current-user, and logout.
+- [x] Added role-protected React routes and role-specific navigation shells.
+- [x] Added public Knowledge Base and article detail pages.
+- [x] Added customer dashboard, ticket list/create/detail, reply, and notifications views.
+- [x] Added agent dashboard, queue, and ticket detail/control views.
+- [x] Added admin dashboard, users, categories, and CMS article views.
+- [x] Applied the Navy, Teal, and Soft Cloud design-system palette and responsive layouts.
+
+Verification commands and results:
+- `npm install`: dependencies installed; npm reported 3 vulnerabilities in existing dependency resolution.
+- `npm run build`: passed; TypeScript and Vite production build completed.
+- `npm test`: 1 Vitest test passed.
+- Live Vite server: `http://127.0.0.1:5173/` returned HTTP 200.
+- Vite development server was stopped after the smoke check.
+
+Remaining work:
+- Browser-level role journey testing and Playwright remain Phase 10.
+- Live frontend-to-backend integration should be rerun after the database/deployment URL is configured.
+- npm dependency vulnerabilities should be reviewed before release preparation.
+- Full Docker startup and Playwright verification remain Phase 10.
+- Neon deployment configuration remains pending explicit connection details.
+
+21. Phase 9 Review Improvements Update
+Date: 2026-12-01
+Status: Partially improved and verified
+
+Verified Phase 9 improvements:
+- [x] Upgraded Vitest from 3.2.7 to 4.1.12; no npm vulnerabilities remain.
+- [x] Added safe Knowledge Base Markdown rendering with `react-markdown` and `rehype-sanitize`.
+- [x] Added Axios 401 stale-token cleanup and login redirection.
+- [x] Added customer and agent ticket pagination/filter controls using backend `page`, `limit`, and filter contracts.
+- [x] Added category editing and CMS article editing/publishing/deletion controls using existing APIs.
+- [x] Added confirmation dialogs and success/error feedback for category/CMS mutations.
+- [x] Added accurate dashboard totals using paginated count metadata and separate count requests.
+- [x] Added agent assignment/reassignment controls through the existing agent ticket PATCH API.
+- [x] Added customer and agent attachment upload/download UI using existing attachment endpoints.
+- [x] Removed the decorative topbar search control.
+
+Verification commands and results:
+- `npm audit`: 0 vulnerabilities.
+- `npm test`: 1 test passed with Vitest 4.1.12.
+- `npm run build`: passed.
+- Live Vite server: `http://127.0.0.1:5173/` returned HTTP 200.
+- `git diff --check`: passed.
+
+Remaining review gaps:
+- The backend ticket detail response does not return existing attachment metadata, so existing attachments cannot be listed or downloaded after reload through the current API.
+- The backend has no agent-only active-agent listing endpoint for assignment UX; the UI uses the agent/admin user ID and the "Assign to me" action.
+- Dashboard aggregate operations are implemented by separate paginated count requests because no dedicated aggregate dashboard endpoint exists.
+- Browser-level Playwright workflows and visual screenshots remain Phase 10.
+
+22. Phase 9 Final Closure Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Verified closure work:
+- [x] Added `GET /api/v1/tickets/{ticket_id}/attachments` with ticket ownership and staff authorization.
+- [x] Added active-agent listing at `GET /api/v1/agent/agents/active`.
+- [x] Added customer, agent, and admin dashboard aggregate endpoints.
+- [x] Added assigned-agent name metadata to ticket detail responses.
+- [x] Updated customer and agent detail pages to load existing attachments after refresh.
+- [x] Updated agent assignment UI to use an active-agent dropdown and "Assign to me".
+- [x] Updated role-aware notification navigation and read-state handling.
+- [x] Updated customer, agent, and admin dashboards to use aggregate endpoints.
+- [x] Removed SQLite/test database fallback usage; tests require PostgreSQL `TEST_DATABASE_URL`.
+- [x] Added PostgreSQL closure tests for attachment listing/download, active-agent listing/assignment, and dashboard counts.
+
+Verification commands and results:
+- PostgreSQL 16 migration `alembic upgrade head`: passed.
+- Backend pytest suite: 46 passed, 1 Starlette TestClient deprecation warning.
+- Frontend `npm test`: 1 passed.
+- Frontend `npm run build`: passed; one 500 kB chunk-size warning remains.
+- `npm audit`: 0 vulnerabilities.
+- `git diff --check`: passed.
+- Live Vite server: HTTP 200.
+
+Remaining work:
+- Browser-level Playwright role journeys and visual viewport screenshots remain Phase 10.
+- Live database deployment URL configuration remains an explicit environment setup.
+- No schema migration was required for the closure endpoints.
 
 11. Update Rules
 When updating this file:

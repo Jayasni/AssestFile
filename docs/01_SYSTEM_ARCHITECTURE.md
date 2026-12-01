@@ -40,7 +40,7 @@ flowchart TB
     end
 
     subgraph Storage["Persistence & Isolated Storage"]
-        DB[("PostgreSQL Database<br/>8 Normalized Tables via SQLAlchemy/Alembic")]
+        DB[("PostgreSQL Database<br/>9 Normalized Tables via SQLAlchemy/Alembic")]
         Disk["Isolated Local Upload Volume (/uploads)<br/>UUID Filenames (No Direct Static Access)"]
     end
 
@@ -107,7 +107,7 @@ Secret Management: JWT signing secrets, database credentials, and upload limits 
 HTTPS in Production: Production deployments must terminate TLS/HTTPS so JWT bearer tokens and credentials are encrypted in transit.
 Backend Authorization & Inactive User Restrictions: All protected endpoints enforce backend RBAC and ownership checks (`403 Forbidden` when unauthorized), and `is_active = FALSE` accounts are blocked from authenticating or accessing protected resources (`403 Forbidden`).
 5.2 API Pagination & Standardized Success/Error Responses
-Pagination: Collection list endpoints (`GET /api/v1/tickets/my`, `GET /api/v1/agent/tickets`, `GET /api/v1/kb/articles`, `GET /api/v1/notifications`, `GET /api/v1/admin/users`) support `page` (default `1`) and `page_size` (default `20`, capped at `100`) query parameters and return `items`, `total`, `page`, `page_size`, and `total_pages`.
+Pagination: Collection list endpoints (`GET /api/v1/tickets/my`, `GET /api/v1/agent/tickets`, `GET /api/v1/kb/articles`, `GET /api/v1/notifications`, `GET /api/v1/admin/users`) use `page` (default `1`) and `limit` (default `20`, capped at `100`) query parameters and return `items` plus nested `pagination` metadata containing `page`, `limit`, `total`, and `total_pages`.
 Standardized Success Responses: Endpoints return consistent JSON payloads (or HTTP status codes such as `201 Created` on creation and `204 No Content` on deletion) with predictable field names and ISO-8601 timestamps.
 Standardized Error Responses: All `4xx`/`5xx` errors return a uniform JSON error object containing an error `code`, human-readable `message`, and optional `details` for validation/field errors.
 ---
