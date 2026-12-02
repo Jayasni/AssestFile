@@ -181,6 +181,7 @@ def test_customer_agent_and_admin_dashboard_counts(auth_client):
     assert agent_dashboard.status_code == 200
     assert agent_dashboard.json()["total_tickets"] >= 1
     assert agent_dashboard.json()["assigned"] >= 1
+    assert "in_progress" in agent_dashboard.json()
 
     admin_dashboard = client.get(
         "/api/v1/admin/dashboard",
@@ -189,5 +190,10 @@ def test_customer_agent_and_admin_dashboard_counts(auth_client):
     assert admin_dashboard.status_code == 200
     assert admin_dashboard.json()["users"] >= 3
     assert admin_dashboard.json()["tickets"] >= 1
+    assert "customers" in admin_dashboard.json()
+    assert "open_tickets" in admin_dashboard.json()
+    assert "in_progress_tickets" in admin_dashboard.json()
+    assert "resolved_tickets" in admin_dashboard.json()
+    assert "recent_tickets" in admin_dashboard.json()
     assert admin_dashboard.json()["articles"] >= 1
     assert admin_dashboard.json()["published_articles"] >= 1

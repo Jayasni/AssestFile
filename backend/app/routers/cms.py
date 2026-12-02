@@ -51,7 +51,7 @@ def list_public_articles(
             )
         )
     if category:
-        query = query.where(CmsArticle.category.ilike(category.strip()))
+        query = query.where(func.lower(CmsArticle.category) == category.strip().lower())
 
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     articles = db.scalars(
@@ -68,6 +68,16 @@ def list_public_articles(
             "total_pages": ceil(total / limit) if total else 0,
         },
     }
+
+
+@router.get("/api/v1/kb/categories", response_model=list[str])
+def list_public_article_categories(db: Session = Depends(get_db)):
+    return db.scalars(
+        select(CmsArticle.category)
+        .where(CmsArticle.is_published.is_(True))
+        .group_by(CmsArticle.category)
+        .order_by(func.lower(CmsArticle.category), CmsArticle.category)
+    ).all()
 
 
 @router.get("/api/v1/kb/articles/{slug}", response_model=CmsArticleResponse)
@@ -89,6 +99,7 @@ def get_public_article(slug: str, db: Session = Depends(get_db)):
 )
 def list_admin_articles(
     q: str | None = None,
+    category: str | None = None,
     is_published: bool | None = None,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
@@ -105,6 +116,8 @@ def list_admin_articles(
                 CmsArticle.body_markdown.ilike(term),
             )
         )
+    if category:
+        query = query.where(func.lower(CmsArticle.category) == category.strip().lower())
     if is_published is not None:
         query = query.where(CmsArticle.is_published.is_(is_published))
 

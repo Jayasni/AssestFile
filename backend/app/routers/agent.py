@@ -18,6 +18,7 @@ from app.schemas.ticket import (
     TicketPageResponse,
     TicketResponse,
 )
+from app.schemas.user import ActiveAgentResponse
 from app.services.ticket_service import VALID_STATUS_TRANSITIONS
 from app.services.notification_service import (
     notify_assignment,
@@ -29,12 +30,12 @@ router = APIRouter(prefix="/api/v1/agent/tickets", tags=["agent-tickets"])
 active_agents_router = APIRouter(prefix="/api/v1/agent", tags=["agent-management"])
 
 
-@active_agents_router.get("/agents/active")
+@active_agents_router.get("/agents/active", response_model=list[ActiveAgentResponse])
 def list_active_agents(
     current_user: User = Depends(require_roles("agent", "admin")),
     db: Session = Depends(get_db),
 ):
-    agents = db.scalars(
+    return db.scalars(
         select(User)
         .where(
             User.role.in_(("agent", "admin")),
@@ -42,15 +43,6 @@ def list_active_agents(
         )
         .order_by(User.full_name.asc(), User.id.asc())
     ).all()
-    return [
-        {
-            "id": agent.id,
-            "full_name": agent.full_name,
-            "email": agent.email,
-            "role": agent.role,
-        }
-        for agent in agents
-    ]
 
 
 def http_error(status_code: int, code: str, message: str):
@@ -72,6 +64,7 @@ def get_ticket_queue(
     priority: Literal["low", "medium", "high", "urgent"] | None = None,
     category_id: int | None = Query(default=None, ge=1),
     assigned: bool | None = None,
+    assigned_to_me: bool = False,
     q: str | None = None,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
@@ -89,6 +82,8 @@ def get_ticket_queue(
         query = query.where(Ticket.assigned_agent_id.is_not(None))
     elif assigned is False:
         query = query.where(Ticket.assigned_agent_id.is_(None))
+    if assigned_to_me:
+        query = query.where(Ticket.assigned_agent_id == current_user.id)
     if q:
         term = f"%{q.strip()}%"
         query = query.where(
@@ -141,8 +136,9 @@ def update_agent_ticket(
 
     old_assignee = ticket.assigned_agent_id
     old_status = ticket.status
+    assignment_provided = "assigned_agent_id" in payload.model_fields_set
 
-    if payload.assigned_agent_id is not None:
+    if assignment_provided and payload.assigned_agent_id is not None:
         assignee = db.get(User, payload.assigned_agent_id)
         if (
             assignee is None
@@ -164,33 +160,33 @@ def update_agent_ticket(
                 "The requested status transition is not allowed.",
             )
 
-    if (
-        payload.assigned_agent_id is not None
-        and payload.assigned_agent_id != old_assignee
-    ):
+    if assignment_provided and payload.assigned_agent_id != old_assignee:
+        new_assignee = payload.assigned_agent_id
         db.add(
             AuditLog(
                 ticket_id=ticket.id,
                 performed_by_id=current_user.id,
                 old_assigned_agent_id=old_assignee,
-                new_assigned_agent_id=payload.assigned_agent_id,
-                action_type="ticket_assigned",
+                new_assigned_agent_id=new_assignee,
+                action_type="ticket_unassigned" if new_assignee is None else "ticket_assigned",
             )
         )
-        ticket.assigned_agent_id = payload.assigned_agent_id
-        notify_assignment(db, ticket, payload.assigned_agent_id)
+        ticket.assigned_agent_id = new_assignee
+        if new_assignee is not None:
+            notify_assignment(db, ticket, new_assignee)
 
     if payload.priority is not None:
         ticket.priority = payload.priority
 
     if payload.status is not None and payload.status != old_status:
+        cleaned_note = payload.note.strip() if payload.note else None
         db.add(
             TicketStatusHistory(
                 ticket_id=ticket.id,
                 changed_by_id=current_user.id,
                 old_status=old_status,
                 new_status=payload.status,
-                note=payload.note,
+                note=cleaned_note or None,
             )
         )
         ticket.status = payload.status

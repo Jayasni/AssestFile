@@ -17,8 +17,23 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error?.response?.status === 401) {
-      localStorage.removeItem("assistflow_token");
-      if (!window.location.pathname.startsWith("/login")) {
+      const protectedPaths = [
+        "/customer",
+        "/tickets",
+        "/agent",
+        "/admin",
+        "/notifications",
+      ];
+      const isProtectedPath = protectedPaths.some((path) =>
+        window.location.pathname.startsWith(path)
+      );
+      if (isProtectedPath) {
+        localStorage.removeItem("assistflow_token");
+      }
+      if (
+        isProtectedPath &&
+        !window.location.pathname.startsWith("/login")
+      ) {
         window.location.assign("/login");
       }
     }

@@ -196,20 +196,26 @@ def test_seed_is_idempotent(monkeypatch, db_session):
     monkeypatch.setenv("CUSTOMER_FULL_NAME", "Phase2 Seed Customer")
     monkeypatch.setenv("CUSTOMER_PASSWORD", "Phase2SeedCustomer!TestOnly")
 
-    seed.main()
-    seed.main()
+    def seeded_counts():
+        users = db_session.execute(text("SELECT count(*) FROM users")).scalar_one()
+        category_slugs = db_session.execute(
+            text(
+                "SELECT count(*) FROM ticket_categories "
+                "WHERE slug IN ('account-login', 'billing-payments', "
+                "'technical-support', 'general-questions')"
+            )
+        ).scalar_one()
+        articles = db_session.execute(
+            text("SELECT count(*) FROM cms_articles WHERE is_published = true")
+        ).scalar_one()
+        return users, category_slugs, articles
 
-    users = db_session.execute(text("SELECT count(*) FROM users")).scalar_one()
-    category_slugs = db_session.execute(
-        text(
-            "SELECT count(*) FROM ticket_categories "
-            "WHERE slug IN ('account-login', 'billing-payments', "
-            "'technical-support', 'general-questions')"
-        )
-    ).scalar_one()
-    articles = db_session.execute(
-        text("SELECT count(*) FROM cms_articles WHERE is_published = true")
-    ).scalar_one()
-    assert users >= 3
-    assert category_slugs == 4
-    assert articles == 4
+    seed.main()
+    counts_after_first_seed = seeded_counts()
+    seed.main()
+    counts_after_second_seed = seeded_counts()
+
+    assert counts_after_first_seed[0] >= 3
+    assert counts_after_first_seed[1] == 4
+    assert counts_after_first_seed[2] >= 4
+    assert counts_after_second_seed == counts_after_first_seed

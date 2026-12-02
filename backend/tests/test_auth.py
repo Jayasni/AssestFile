@@ -160,6 +160,27 @@ def test_login_me_and_invalid_credentials(auth_client):
     assert me.json()["email"] == "login@example.com"
 
 
+def test_login_and_me_preserve_all_account_roles(auth_client):
+    client, Session = auth_client
+    for role in ("customer", "agent", "admin"):
+        email = f"role-{role}@example.com"
+        add_user(Session, email=email, role=role)
+        login_rate_limiter.clear_failures("testclient", email)
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "ValidPass123"},
+        )
+        assert login.status_code == 200
+        assert login.json()["user"]["role"] == role
+
+        me = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+        )
+        assert me.status_code == 200
+        assert me.json()["role"] == role
+
+
 def test_login_database_outage_returns_safe_service_unavailable(auth_client, caplog):
     client, _ = auth_client
     existing_override = app.dependency_overrides[get_db]

@@ -33,10 +33,30 @@ class CategoryCreateRequest(BaseModel):
 class CategoryUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str | None = Field(default=None, max_length=80)
-    slug: str | None = Field(default=None, max_length=100)
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    slug: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = None
     is_active: bool | None = None
+
+    @field_validator("name")
+    @classmethod
+    def update_name_not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Name must not be blank.")
+        return stripped
+
+    @field_validator("slug")
+    @classmethod
+    def update_validate_slug(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip().lower()
+        if not SLUG_PATTERN.fullmatch(normalized):
+            raise ValueError("Slug must contain only lowercase letters, numbers, and hyphens.")
+        return normalized
 
 
 class CategoryResponse(BaseModel):

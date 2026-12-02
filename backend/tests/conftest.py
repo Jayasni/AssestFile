@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 
 os.environ["JWT_SECRET"] = secrets.token_urlsafe(32)
+PROTECTED_DATABASE_NAMES = {"assistflow", "postgres", "template0", "template1"}
 test_database_url = os.getenv("TEST_DATABASE_URL", "").strip()
 if not test_database_url:
     raise RuntimeError(
@@ -30,7 +31,7 @@ if test_url.drivername != "postgresql+psycopg" or not test_url.database:
     )
 
 
-def database_target(url: str) -> tuple[str, int, str]:
+def database_target(url: str, *, enforce_protected_name: bool = True) -> tuple[str, int, str]:
     try:
         parsed_url = make_url(url)
     except (ArgumentError, TypeError):
@@ -38,10 +39,19 @@ def database_target(url: str) -> tuple[str, int, str]:
             "A configured database URL is invalid; refusing to run destructive tests."
         ) from None
 
+    parsed_database = (parsed_url.database or "").lower()
+    # Never treat the development database name as a disposable test target,
+    # regardless of host or port, so destructive fixtures cannot touch it.
+    if enforce_protected_name and parsed_database in PROTECTED_DATABASE_NAMES:
+        raise RuntimeError(
+            "TEST_DATABASE_URL must not target the development database name. "
+            "Use a separate PostgreSQL test database."
+        )
+
     host = (parsed_url.host or "").lower()
     if host in {"127.0.0.1", "::1"}:
         host = "localhost"
-    return host, parsed_url.port or 5432, parsed_url.database or ""
+    return host, parsed_url.port or 5432, parsed_database
 
 
 test_target = database_target(test_database_url)
@@ -55,7 +65,10 @@ development_urls = {
     )
     if configured_url
 }
-if any(database_target(url) == test_target for url in development_urls):
+if any(
+    database_target(url, enforce_protected_name=False) == test_target
+    for url in development_urls
+):
     raise RuntimeError(
         "TEST_DATABASE_URL points to the configured development database. "
         "Use a separate PostgreSQL test database."

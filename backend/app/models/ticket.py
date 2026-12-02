@@ -83,3 +83,7 @@ class Ticket(Base):
             return None
         return self.assigned_agent.full_name
 
+    @property
+    def category_name(self) -> str:
+        return self.category.name
+

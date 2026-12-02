@@ -21,6 +21,7 @@ export interface Ticket {
   created_at: string;
   updated_at: string;
   assigned_agent_name?: string | null;
+  category_name?: string | null;
 }
 
 export interface TicketMessage {
@@ -37,6 +38,7 @@ export interface TicketHistory {
   new_status: string;
   note: string | null;
   changed_by_id: number;
+  changed_by_name?: string | null;
   created_at: string;
 }
 
@@ -71,4 +73,10 @@ export interface Attachment {
   mime_type: string;
   file_size_bytes: number;
   created_at: string;
+}
+
+export interface TicketDetail extends Ticket {
+  messages: TicketMessage[];
+  history: TicketHistory[];
+  attachments?: Attachment[];
 }

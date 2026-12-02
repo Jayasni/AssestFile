@@ -1,5 +1,6 @@
 from app.core.security import create_access_token, hash_password
 from app.models import CmsArticle, User
+from seed import add_help_center_articles, upsert_articles
 
 
 def add_user(Session, *, email, role="admin"):
@@ -59,6 +60,10 @@ def test_public_kb_excludes_drafts(auth_client):
     assert listing.json()["pagination"]["total"] == 1
     assert listing.json()["items"][0]["slug"] == "published-help"
 
+    categories = client.get("/api/v1/kb/categories")
+    assert categories.status_code == 200
+    assert categories.json() == ["Account and Login"]
+
     draft = client.get("/api/v1/kb/articles/draft-help")
     assert draft.status_code == 404
 
@@ -74,17 +79,84 @@ def test_public_kb_search_and_category_filter(auth_client):
         category="Account and Login",
         body="Use the reset link",
     )
+    add_article(
+        Session,
+        admin,
+        slug="content-search",
+        title="Account session troubleshooting",
+        category="Technical Support",
+        body="Clear the cached session and sign in again.",
+    )
 
     search = client.get("/api/v1/kb/articles", params={"q": "reset"})
     assert search.status_code == 200
     assert search.json()["pagination"]["total"] == 1
 
+    content_search = client.get(
+        "/api/v1/kb/articles",
+        params={"q": "cached session"},
+    )
+    assert content_search.status_code == 200
+    assert [item["slug"] for item in content_search.json()["items"]] == ["content-search"]
+
     category = client.get(
         "/api/v1/kb/articles",
-        params={"category": "Account and Login"},
+        params={"category": "account and login"},
     )
     assert category.status_code == 200
     assert category.json()["pagination"]["total"] == 1
+
+
+def test_admin_cms_can_filter_by_knowledge_base_category(auth_client):
+    client, Session = auth_client
+    admin = add_user(Session, email="phase7-filter-admin@example.test")
+    add_article(Session, admin, slug="account-guide", category="Account & Login")
+    add_article(Session, admin, slug="ticket-guide", category="Ticket Management")
+
+    response = client.get(
+        "/api/v1/admin/cms/articles",
+        params={"category": "account & login"},
+        headers=bearer(admin),
+    )
+
+    assert response.status_code == 200
+    assert [item["slug"] for item in response.json()["items"]] == ["account-guide"]
+
+
+def test_help_center_seed_is_idempotent_and_preserves_existing_content(auth_client):
+    _, Session = auth_client
+    admin = add_user(Session, email="phase7-seed-admin@example.test")
+    add_article(
+        Session,
+        admin,
+        slug="how-to-create-a-support-ticket",
+        title="Existing custom title",
+        body="Existing custom content",
+    )
+
+    with Session() as db:
+        upsert_articles(db)
+        add_help_center_articles(db)
+        db.commit()
+        add_help_center_articles(db)
+        db.commit()
+        articles = db.query(CmsArticle).filter(
+            CmsArticle.slug.in_([
+                "how-to-reset-your-password",
+                "how-to-login-to-assistflow",
+                "how-to-create-a-support-ticket",
+                "how-to-track-your-ticket",
+                "how-to-reply-to-an-agent",
+                "how-to-upload-ticket-attachments",
+                "how-to-check-notifications",
+            ])
+        ).all()
+
+    assert len(articles) == 7
+    existing = next(article for article in articles if article.slug == "how-to-create-a-support-ticket")
+    assert existing.title == "Existing custom title"
+    assert existing.body_markdown == "Existing custom content"
+    assert all(article.is_published for article in articles)
 
 
 def test_customer_cannot_mutate_cms(auth_client):

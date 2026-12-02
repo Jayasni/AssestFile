@@ -1,5 +1,6 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.services.notification_service import add_notification
 
 from app.models import (
     Ticket,
@@ -56,6 +57,14 @@ def create_ticket(
             new_status="open",
             note="Ticket created",
         )
+    )
+    add_notification(
+        db,
+        user_id=customer_id,
+        ticket_id=ticket.id,
+        notification_type="ticket_created",
+        title=f"Ticket {ticket.ticket_code} created",
+        message="Your support ticket was created and is open.",
     )
     db.commit()
     db.refresh(ticket)

@@ -1,5 +1,6 @@
 from app.core.security import create_access_token, hash_password
-from app.models import TicketCategory, TicketMessage, User
+from sqlalchemy import select
+from app.models import Notification, TicketCategory, TicketMessage, User
 
 
 def add_user(Session, *, email, role="customer", password="ValidPass123"):
@@ -65,6 +66,16 @@ def test_customer_creates_ticket_with_history(auth_client):
     assert body["ticket_code"].startswith("SUP-")
     assert body["customer_id"] == customer.id
     assert body["status"] == "open"
+    assert body["category_name"] == "Account and Login"
+
+    with Session() as db:
+        notification = db.scalar(
+            select(Notification).where(
+                Notification.user_id == customer.id,
+                Notification.type == "ticket_created",
+            )
+        )
+        assert notification is not None
 
     history = client.get(
         f"/api/v1/tickets/{body['id']}/history",
@@ -183,3 +194,42 @@ def test_customer_public_reply_and_internal_note_privacy(auth_client):
     )
     assert agent_detail.status_code == 200
     assert len(agent_detail.json()["messages"]) == 2
+
+
+def test_agent_can_filter_queue_to_tickets_assigned_to_self(auth_client):
+    client, Session = auth_client
+    agent = add_user(Session, email="assigned-to-me@example.test", role="agent")
+    other_agent = add_user(Session, email="assigned-to-other@example.test", role="agent")
+    customer = add_user(Session, email="assigned-ticket-owner@example.test")
+    category = add_category(Session)
+
+    def create_ticket(subject):
+        response = client.post(
+            "/api/v1/tickets",
+            headers=bearer(customer),
+            json={
+                "subject": subject,
+                "description": "Assignment filtering test.",
+                "category_id": category.id,
+            },
+        )
+        assert response.status_code == 201
+        return response.json()["id"]
+
+    mine_id = create_ticket("Assigned to current agent")
+    other_id = create_ticket("Assigned to another agent")
+    for ticket_id, assignee in ((mine_id, agent), (other_id, other_agent)):
+        response = client.patch(
+            f"/api/v1/agent/tickets/{ticket_id}",
+            headers=bearer(agent),
+            json={"assigned_agent_id": assignee.id},
+        )
+        assert response.status_code == 200
+
+    response = client.get(
+        "/api/v1/agent/tickets",
+        headers=bearer(agent),
+        params={"assigned_to_me": True},
+    )
+    assert response.status_code == 200
+    assert [ticket["id"] for ticket in response.json()["items"]] == [mine_id]

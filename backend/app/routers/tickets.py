@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.database import get_db
 from app.models import (
+    Attachment,
     Ticket,
     TicketMessage,
     TicketStatusHistory,
@@ -159,6 +160,11 @@ def get_ticket(
         .where(TicketStatusHistory.ticket_id == ticket.id)
         .order_by(TicketStatusHistory.created_at.asc(), TicketStatusHistory.id.asc())
     ).all()
+    attachments = db.scalars(
+        select(Attachment)
+        .where(Attachment.ticket_id == ticket.id)
+        .order_by(Attachment.created_at.asc(), Attachment.id.asc())
+    ).all()
     result = {
         **{
             field: getattr(ticket, field)
@@ -178,11 +184,12 @@ def get_ticket(
         },
         "messages": messages,
         "history": history,
-        "attachments": [],
+        "attachments": attachments,
     }
     result["assigned_agent_name"] = (
         ticket.assigned_agent.full_name if ticket.assigned_agent is not None else None
     )
+    result["category_name"] = ticket.category.name
     return result
 
 

@@ -224,7 +224,7 @@ If no agent is assigned, do not create an agent-specific notification.
 Notification creation must occur in the same database transaction as message creation.
 4.4 Agent Ticket Queue & Management API (`/api/v1/agent/tickets`)
 Method	Endpoint	Access	Request / Query	Response
-`GET`	`/api/v1/agent/tickets`	`agent`, `admin`	`?status=&priority=&category_id=&assigned=&q=&page=&limit=`	`200 OK` (paginated queue tickets)
+`GET`	`/api/v1/agent/tickets`	`agent`, `admin`	`?status=&priority=&category_id=&assigned=&assigned_to_me=&q=&page=&limit=`	`200 OK` (paginated queue tickets; `assigned_to_me=true` limits results to the current authenticated staff user)
 `PATCH`	`/api/v1/agent/tickets/{id}`	`agent`, `admin`	`{status?, priority?, assigned_agent_id?, note?}`	`200 OK` (updated ticket)
 Allowed ticket status transitions:
 Current Status	Allowed Next Statuses
@@ -259,10 +259,11 @@ Method	Endpoint	Access	Request / Query	Response
 4.7 Knowledge Base API (`/api/v1/kb`)
 Method	Endpoint	Access	Request / Query	Response
 `GET`	`/api/v1/kb/articles`	Public	`?q=&category=&page=&limit=`	`200 OK` (published articles only)
+`GET`	`/api/v1/kb/categories`	Public	None	`200 OK` (distinct categories from published articles only; independent of ticket categories)
 `GET`	`/api/v1/kb/articles/{slug}`	Public	Path `slug`	`200 OK` (full published article; `404` if draft or missing)
 4.8 Admin CMS API (`/api/v1/admin/cms/articles`)
 Method	Endpoint	Access	Request / Query	Response
-`GET`	`/api/v1/admin/cms/articles`	`admin`	`?q=&is_published=&page=&limit=`	`200 OK` (draft and published articles)
+`GET`	`/api/v1/admin/cms/articles`	`admin`	`?q=&category=&is_published=&page=&limit=`	`200 OK` (draft and published articles; optional case-insensitive category filter)
 `POST`	`/api/v1/admin/cms/articles`	`admin`	`{title, slug, category, summary?, meta_description?, body_markdown, is_published}`	`201 Created`
 `PUT`	`/api/v1/admin/cms/articles/{id}`	`admin`	`{title, slug, category, summary?, meta_description?, body_markdown, is_published}`	`200 OK`
 `DELETE`	`/api/v1/admin/cms/articles/{id}`	`admin`	Path `id`	`204 No Content`

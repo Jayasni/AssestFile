@@ -185,6 +185,13 @@ def test_assignment_status_and_internal_note_notification_rules(auth_client):
 def test_admin_category_create_update_and_deactivate(auth_client):
     client, Session = auth_client
     admin = add_user(Session, email="phase8-category-admin@example.test", role="admin")
+    customer = add_user(Session, email="phase8-category-customer@example.test")
+
+    forbidden = client.get(
+        "/api/v1/admin/categories",
+        headers=bearer(customer),
+    )
+    assert forbidden.status_code == 403
 
     created = client.post(
         "/api/v1/admin/categories",
@@ -194,6 +201,17 @@ def test_admin_category_create_update_and_deactivate(auth_client):
     assert created.status_code == 201
     category_id = created.json()["id"]
     assert created.json()["slug"] == "network-support"
+
+    duplicate = client.post(
+        "/api/v1/admin/categories",
+        headers=bearer(admin),
+        json={"name": "Network Support"},
+    )
+    assert duplicate.status_code == 409
+
+    admin_list = client.get("/api/v1/admin/categories", headers=bearer(admin))
+    assert admin_list.status_code == 200
+    assert [item["id"] for item in admin_list.json()] == [category_id]
 
     updated = client.patch(
         f"/api/v1/admin/categories/{category_id}",
@@ -206,6 +224,15 @@ def test_admin_category_create_update_and_deactivate(auth_client):
     public = client.get("/api/v1/categories")
     assert public.status_code == 200
     assert all(item["id"] != category_id for item in public.json())
+
+    reactivated = client.patch(
+        f"/api/v1/admin/categories/{category_id}",
+        headers=bearer(admin),
+        json={"is_active": True},
+    )
+    assert reactivated.status_code == 200
+    assert reactivated.json()["is_active"] is True
+    assert category_id in [item["id"] for item in client.get("/api/v1/categories").json()]
 
 
 def test_admin_user_self_last_admin_and_assigned_ticket_guardrails(auth_client):

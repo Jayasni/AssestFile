@@ -3,6 +3,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_roles
@@ -68,7 +69,10 @@ def create_category(
         http_error(422, "SCHEMA_VALIDATION_ERROR", "A valid category slug is required.")
     existing = db.scalar(
         select(TicketCategory).where(
-            or_(TicketCategory.name == payload.name, TicketCategory.slug == slug)
+            or_(
+                func.lower(TicketCategory.name) == payload.name.lower(),
+                TicketCategory.slug == slug,
+            )
         )
     )
     if existing is not None:
@@ -76,11 +80,15 @@ def create_category(
     category = TicketCategory(
         name=payload.name,
         slug=slug,
-        description=payload.description,
+        description=payload.description.strip() if payload.description else None,
         is_active=True,
     )
     db.add(category)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        http_error(409, "DUPLICATE_RESOURCE", "A category with this name or slug already exists.")
     db.refresh(category)
     return category
 
@@ -100,19 +108,35 @@ def update_category(
         http_error(404, "RESOURCE_NOT_FOUND", "Category not found.")
 
     if payload.name is not None:
+        duplicate_name = db.scalar(
+            select(TicketCategory).where(
+                func.lower(TicketCategory.name) == payload.name.lower(),
+                TicketCategory.id != category_id,
+            )
+        )
+        if duplicate_name is not None:
+            http_error(409, "DUPLICATE_RESOURCE", "A category with this name or slug already exists.")
         category.name = payload.name
     if payload.slug is not None:
+        duplicate_slug = db.scalar(
+            select(TicketCategory).where(
+                TicketCategory.slug == payload.slug,
+                TicketCategory.id != category_id,
+            )
+        )
+        if duplicate_slug is not None:
+            http_error(409, "DUPLICATE_RESOURCE", "A category with this name or slug already exists.")
         category.slug = payload.slug
-    if payload.description is not None:
-        category.description = payload.description
+    if "description" in payload.model_fields_set:
+        category.description = payload.description.strip() if payload.description else None
     if payload.is_active is not None:
         category.is_active = payload.is_active
 
     try:
         db.commit()
-    except Exception:
+    except IntegrityError:
         db.rollback()
-        raise
+        http_error(409, "DUPLICATE_RESOURCE", "A category with this name or slug already exists.")
     db.refresh(category)
     return category
 

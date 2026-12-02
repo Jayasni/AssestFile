@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.attachment import AttachmentResponse
+
 
 Priority = Literal["low", "medium", "high", "urgent"]
 TicketStatus = Literal["open", "in_progress", "pending", "resolved", "closed"]
@@ -48,6 +50,7 @@ class TicketHistoryResponse(BaseModel):
     new_status: str
     note: str | None
     changed_by_id: int
+    changed_by_name: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -66,6 +69,7 @@ class TicketResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     assigned_agent_name: str | None = None
+    category_name: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -73,7 +77,7 @@ class TicketResponse(BaseModel):
 class TicketDetailResponse(TicketResponse):
     messages: list[TicketMessageResponse] = []
     history: list[TicketHistoryResponse] = []
-    attachments: list = []
+    attachments: list[AttachmentResponse] = []
 
 
 class PaginationMetadata(BaseModel):

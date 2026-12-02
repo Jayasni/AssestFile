@@ -693,6 +693,67 @@ Changes and verification:
 Remaining issue:
 - Development API and Alembic connections remain blocked until the live PostgreSQL role password and the configured environment values are aligned by an authorized database administrator. No credential rotation or volume reset was performed.
 
+26. Complete Full-Stack Audit and Implementation Update
+Date: 2026-12-01
+Status: Implemented and verified
+
+Audit findings addressed:
+- Common login, role redirects, protected routes, persistent sessions, and 401 handling were verified and hardened.
+- Knowledge Base remains public and no unrelated 401/session cleanup is triggered outside protected workspaces.
+- Logout now uses a confirmation dialog and browser navigation replaces the login history entry.
+- Active categories load in the customer ticket form with loading, empty, and error feedback.
+- Customer ticket details now show category, assignee, timestamps, reply controls, persisted attachments, and tracking history.
+- Agent dashboard counts are now scoped to the logged-in agent; admin and agent dashboards expose accurate aggregate fields.
+
+## Role Routing and Ticket Categories
+Date: 2026-12-01
+Status: Code changes verified; development database bootstrap remains outstanding
+
+Findings and changes:
+- Read-only inspection of the development PostgreSQL database found two active customer accounts, no active agent/admin accounts, and no ticket-category rows. This explains customer-role navigation and the empty customer category list; no development records were modified.
+- Protected routes, login role mapping, and backend `/api/v1/auth/me` use the authenticated user's database role. Added a session-version guard so a late `/auth/me` response cannot overwrite a role established by a newer login.
+- Added agent-only queue filtering for tickets assigned to the current user, exposed as `assigned_to_me=true`, and added the “My Assigned Tickets” navigation item. The API contract is documented.
+- Added category loading/error/empty states, retry controls, duplicate-submit protection, and mutation feedback to the admin category page and customer ticket form.
+- Expanded authentication, assignment filtering, and category authorization/create/deactivate/reactivate regression tests. Updated seed idempotency verification to compare consecutive seed counts rather than assuming a fixed article total.
+
+Verification:
+- Backend full suite on a disposable local PostgreSQL 16 test database: 53 passed; two existing Starlette/AnyIO deprecation warnings.
+- Frontend Vitest: 1 passed.
+- Frontend production build: passed; Vite reports the existing main JavaScript chunk exceeds 500 kB.
+- Focused desktop Playwright role/category flows with mocked API responses: 4 passed.
+- `git diff --check`: passed.
+
+Remaining:
+- The development database has no admin/agent accounts or ticket categories. The environment-driven seed routine can upsert matching account email addresses (including roles/password hashes), so it was not run against existing development data. Verify bootstrap account addresses and resolve the previously documented development DATABASE_URL authentication issue before provisioning those records.
+- Playwright workflows against live development accounts were not run; the current database does not contain the required admin/agent/category data.
+- Admin dashboard now includes customer, category, ticket status, and recent activity totals.
+- Agent assignment, public replies, internal notes, status/priority changes, attachments, and notification navigation remain integrated with existing APIs.
+- Ticket creation now records customer ticket-created notifications and category names/history attribution in API responses.
+- Duplicate reply/upload operations now use busy state guards.
+
+Files changed:
+- Frontend: API interceptor, auth context, app shell, protected navigation, login/registration, public KB, customer/agent/admin pages, shared types, and CSS.
+- Backend: dashboard aggregates, category validation, ticket schemas/models, ticket creation notifications, and tests.
+- Documentation: full-stack audit work recorded in this tracker.
+
+Verification:
+- PostgreSQL 16: isolated disposable test database migration and `alembic check` reported no new upgrade operations.
+- Backend pytest: 49 passed, 1 existing Starlette TestClient deprecation warning.
+- Frontend Vitest: 1 passed.
+- Frontend production build: passed; existing JavaScript chunk warning remains at approximately 505 kB.
+- npm audit: 0 vulnerabilities.
+- Desktop Playwright: 9 passed against an isolated PostgreSQL test database.
+- Multi-viewport Playwright smoke/RBAC/overflow: 30 passed across mobile, tablet, laptop, desktop, and wide desktop.
+- `git diff --check`: passed.
+- Development PostgreSQL container remained healthy and was not reset, truncated, or migrated backward.
+- Isolated browser-test database, backend/frontend processes, test uploads, and Playwright failure artifacts were removed/stopped.
+
+Remaining work:
+- The full registration submission workflow was not browser-tested against the disposable database.
+- Detailed notification, invalid-input, network-failure, and direct unauthorized-attachment browser cases are not comprehensively covered by Playwright.
+- Route-level frontend code splitting remains an optimization opportunity for the chunk-size warning.
+- Production/Neon deployment and production credential verification remain outside current scope.
+
 11. Update Rules
 When updating this file:
 Record only work that was actually completed.
@@ -702,3 +763,51 @@ Move a checklist item to complete only after it passes.
 Add blockers and their resolution.
 Keep the latest progress entry at the bottom of the log.
 Do not add features from unrelated projects.
+
+27. Self-Service Knowledge Base Update
+Date: 2026-12-01
+Status: Implemented and verified; optional article feedback remains unsupported
+
+Completed:
+- [x] Expanded the existing public Knowledge Base with prominent title/content search, published article categories, curated popular guides, recently updated articles, pagination, and clear loading, empty, retry, and error states.
+- [x] Added public `GET /api/v1/kb/categories`, which returns distinct categories from published Knowledge Base articles only and does not use ticket categories.
+- [x] Added full published article reading with sanitized Markdown, summary/update details, and related articles from the same Knowledge Base category.
+- [x] Preserved authenticated customer, agent, and admin sessions while navigating public Knowledge Base routes.
+- [x] Expanded admin article creation and editing to include title, slug, Knowledge Base category, summary, meta description, Markdown content, and publication state; article timestamps are visible.
+- [x] Added server-side admin search/category/publication filters, publication feedback, loading/empty/error states, and confirmed deletion.
+- [x] Added the seven requested sample help articles without overwriting existing article slugs or introducing duplicates.
+- [x] Clarified in seeded password-reset guidance that the current MVP has no self-service reset flow.
+- [x] Documented the admin CMS category filter and updated Knowledge Base E2E scenarios.
+- [x] Added regression coverage for content-only search, case-insensitive category filtering, CMS category filtering, and idempotent non-overwriting seed behavior.
+
+Files changed for this update:
+- `frontend/src/pages/PublicPages.tsx`
+- `frontend/src/pages/AdminPages.tsx`
+- `frontend/src/index.css`
+- `frontend/e2e/role-flows.spec.ts`
+- `backend/app/routers/cms.py`
+- `backend/seed.py`
+- `backend/tests/test_phase7_cms.py`
+- `docs/03_API_AND_SECURITY_SPEC.md`
+- `docs/05_E2E_TESTING_AND_SUBMISSION.md`
+- `progress-tracker.md`
+
+Database and security:
+- No schema change or Alembic migration was required.
+- Public article routes continue to return published articles only; admin CMS operations remain admin-authorized.
+- Seed changes are additive and leave existing records with matching slugs unchanged.
+- Tests and browser workflows used disposable PostgreSQL databases; the development database on port 5433 was not used for test mutations.
+
+Verification:
+- PostgreSQL CMS tests: `pytest -v tests/test_phase7_cms.py` against disposable PostgreSQL — 7 passed; one existing Starlette TestClient deprecation warning.
+- Desktop browser workflows: public search/category/article navigation, customer/agent/admin session navigation, and admin create/edit/publish/unpublish/delete — 5 passed.
+- Responsive browser checks: `/kb`, article detail, and `/admin/cms` at mobile, tablet, laptop, desktop, and wide desktop — 5 passed, no horizontal overflow.
+- Frontend unit tests: `npm test` — 1 passed.
+- Production build: `npm run build` — passed; existing 500 kB chunk-size warning remains (main bundle 515.17 kB).
+- Dependency audit: `npm audit` — 0 vulnerabilities.
+- `git diff --check` — passed.
+
+Remaining limitations:
+- Helpful/not-helpful voting was not added because no existing API or persistence model supports it; adding durable, abuse-resistant feedback would require a separately approved schema/API change.
+- “Popular articles” is an editorially curated list, not usage analytics; the existing schema does not record article views.
+- The complete backend and Playwright suites were not run for this focused Knowledge Base change; only the CMS backend tests and targeted browser flows above were verified.

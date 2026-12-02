@@ -43,7 +43,7 @@ Current Phase 10 configuration:
 - Public/RBAC and responsive overflow workflows execute across viewport projects
 3. End-to-End Playwright Test Scenarios (`frontend/e2e/`)
 3.1 `auth-rbac.spec.js` — Authentication, Registration & Role Guards
-Public KB Access: Unauthenticated visitors can open `/kb`, search articles, and view published article details (`/kb/:slug`), while draft articles are not visible.
+Public KB Access: Unauthenticated visitors can open `/kb`, search published article titles and content, browse article categories, and read recently updated and curated popular guides. Article details render sanitized Markdown and show related published articles. Draft articles are not visible. Customer, agent, and admin sessions remain available when users visit public Knowledge Base pages.
 Customer Self-Registration & Login: New users can register on `/register` (receiving the `customer` role) and sign in on `/login`.
 Invalid Credentials & Rate-Limit Feedback: Failed login attempts display a clear error without revealing whether the email exists, and repeated rapid failures surface rate-limit feedback (`429` with `Retry-After`).
 Deactivated Account Blocking: Deactivated accounts (`is_active = false`) cannot sign in or access protected routes.
@@ -62,7 +62,7 @@ Public Reply vs. Internal Note: Agents post both a public customer-visible reply
 Internal Note Isolation: Logging in as the owning customer confirms the public reply is visible while the internal note is never displayed and does not trigger a customer notification.
 3.4 `admin-cms.spec.js` — Admin Categories, CMS Articles & User Management
 Category Management: Admins create a new category and toggle `is_active`, verifying active categories appear for ticket creation while inactive categories do not.
-CMS Draft/Publish Lifecycle: Admins create a draft article (verifying it is hidden on `/kb`), publish it (`is_published = true`), edit its content while keeping publication intact, unpublish it (confirming it disappears from `/kb`), and delete test articles via confirmation dialog.
+CMS Draft/Publish Lifecycle: Admins search and filter the paginated article list by title/content, category, and publication status; create and edit title, slug, category, summary, meta description, Markdown content, and visibility; verify a draft is hidden on `/kb`; publish it; unpublish it; and delete test articles via confirmation dialog. Category filtering is case-insensitive.
 User Role & Activation Administration: Admins view `/admin/users`, update user roles/active status, and verify self-lockout / last-admin guards prevent invalid self-demotion or deactivation.
 Responsive Layout Check: Verify key views (`AppShell`, sidebar/mobile drawer, tables, and forms) render cleanly at both desktop (`1280x800`) and mobile (`390x844`) viewports.
 3.5 `notifications.spec.js` — In-App Notification Workflows

@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, LifeBuoy } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -18,13 +18,20 @@ function AuthLayout({ children, title, subtitle }: { children: ReactNode; title:
 }
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, authError, clearAuthError } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (authError) {
+      setError(authError);
+      clearAuthError();
+    }
+  }, [authError, clearAuthError]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -35,7 +42,15 @@ export function LoginPage() {
       navigate(getRoleHome(user.role));
     } catch (caught) {
       const status = (caught as { response?: { status?: number } }).response?.status;
-      setError(status === 429 ? "Too many attempts. Please wait before trying again." : "Email or password is incorrect.");
+      if (caught instanceof Error && !status && caught.message) {
+        setError(caught.message);
+      } else {
+        setError(
+          status === 429
+            ? "Too many attempts. Please wait before trying again."
+            : "Email or password is incorrect.",
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -76,15 +91,20 @@ export function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     setError("");
+    setBusy(true);
     try {
       await register(fullName, email, password);
       navigate("/login");
     } catch (caught) {
       setError((caught as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message || "Registration failed.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -96,7 +116,7 @@ export function RegisterPage() {
         <label>Full name<input value={fullName} onChange={(event) => setFullName(event.target.value)} required /></label>
         <label>Email address<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
         <label>Password<input type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-        <button className="button-primary">Create account</button>
+        <button className="button-primary" disabled={busy}>{busy ? "Creating account..." : "Create account"}</button>
         <p className="auth-link">Already registered? <Link to="/login">Sign in</Link></p>
       </form>
     </AuthLayout>

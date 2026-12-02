@@ -24,6 +24,15 @@ class AdminUserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ActiveAgentResponse(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    role: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class AdminUserPageMetadata(BaseModel):
     page: int
     limit: int

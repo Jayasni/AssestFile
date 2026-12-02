@@ -34,3 +34,7 @@ class TicketStatusHistory(Base):
 
     ticket: Mapped["Ticket"] = relationship(foreign_keys=[ticket_id])
     changed_by: Mapped["User"] = relationship(foreign_keys=[changed_by_id])
+
+    @property
+    def changed_by_name(self) -> str:
+        return self.changed_by.full_name
